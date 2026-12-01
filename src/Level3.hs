@@ -11,8 +11,27 @@ import MetaUtils
 -- При вложении функций сохраняйте принадлежность вхождений их лямбдам.
 -- Например, внешнюю переменную в \x -> \y -> x нельзя захватить внутренней.
 
+data Render a = Render (Int -> (String, Int))
+    deriving Functor
+
+instance Term Render where
+  type C Render ty = (Show ty)
+  val v = Render $ \n -> (show v, n)
+  plus (Render l) (Render r) = Render $ \n ->
+    let (ls, n') = l n
+        (rs, n'') = r n'
+     in ("(" <> ls <> " + " <> rs <> ")", n'')
+  app (Render f) (Render a) = Render $ \n ->
+    let (fs, n') = f n
+        (as, n'') = a n'
+     in ("(" <> fs <> " " <> as <> ")", n'')
+  lam f = Render $ \n ->
+    let (Render b) = f (Render $ \n' -> ("x" <> show n, n'))
+        (bs, n') = b (n + 1)
+     in ("(\\x" <> show n <> " -> " <> bs <> ")", n')
+
 render :: (forall d. (Term d, C d Int) => d a) -> String
-render _ = todo "render"
+render (Render f) = fst $ f 0
 
 exampleShow :: String
 exampleShow = render example

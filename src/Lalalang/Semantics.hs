@@ -10,17 +10,20 @@ import Data.Map qualified as Map
 import Lalalang.Syntax
 
 import MetaUtils
+import Lalalang.Embedding (unit)
 
 -- | Значения в Lalalang.
 data LaValue
   = LaUnitValue
   | LaNum !Int
+  | LaClo LaEnv LaName LaExpr
   deriving Eq
 
 instance Show LaValue where
   show = \case
     LaUnitValue -> "unit"
     LaNum value -> show value
+    LaClo _ v b -> "λ" ++ show v ++ ". " ++ show b
 
 -- | Состояние программы - это просто словарь из имён переменных в их значения.
 -- Ознакомьтесь с интерфейсом Data.Map с помощью Hoogle.
@@ -62,6 +65,33 @@ evalLaExpr expr = case expr of
   LaIf c t e -> do
     n <- evalLaExpr c
     evalLaExpr $ if unpackNum n /= 0 then t else e
+  LaAbs v b -> do
+    env <- get
+    pure $ LaClo env v b
+  LaApp c a -> do
+    cv <- evalLaExpr c
+    av <- evalLaExpr a
+    case cv of
+      LaClo env' v b -> do
+        env <- get
+        put $ Map.insert v av env'
+        r <- evalLaExpr b
+        put env
+        pure r
+      _ -> error $ "ERROR: Expected lambda, got " <> show cv
+  LaSeq l r -> do
+    !_ <- evalLaExpr l
+    evalLaExpr r
+  LaAssn v e -> do
+    ev <- evalLaExpr e
+    modify (Map.insert v ev)
+    pure LaUnitValue
+  w@(LaWhile c b) -> do
+    cv <- evalLaExpr c
+    if unpackNum cv == 0 then pure LaUnitValue
+    else do
+      !_ <- evalLaExpr b
+      evalLaExpr w
 
 -- | Интерпретатор бинарных операций.
 evalLaBinOp :: LaBinOp -> LaValue -> LaValue -> LaValue
