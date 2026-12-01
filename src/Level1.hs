@@ -27,11 +27,15 @@ import MetaUtils
 -- Простой язык выражений.
 class Expr target where
   c :: Int -> target
+  (.-) :: target -> target -> target
   (.+) :: target -> target -> target
   (.*) :: target -> target -> target
+  (./) :: target -> target -> target
   (.<) :: target -> target -> target
 
+infixl 6 .-
 infixl 6 .+
+infixl 7 ./
 infixl 7 .*
 infix 4 .<
 
@@ -42,7 +46,9 @@ expr1 = c 3 .* c 2 .+ c 42
 -- Зададим реализацию для домена целых чисел.
 instance Expr Int where
   c = id
+  (.-) = (-)
   (.+) = (+)
+  (./) = div
   (.*) = (*)
   x .< y = if x < y then 1 else 0
 
@@ -60,7 +66,7 @@ instance Expr Int where
 -- Например, displacement 50 30 2 :: Int даёт (2500 - 900) / 4 = 400.
 
 displacement :: Expr target => Int -> Int -> Int -> target
-displacement = todo "displacement"
+displacement v v0 a = (c v .* c v .- c v0 .* c v0) ./ (c 2 .* c a)
 
 
 -- Продолжение 1.2. Печать
@@ -68,4 +74,14 @@ displacement = todo "displacement"
 -- Печатайте каждую бинарную операцию в скобках с пробелом по обе стороны оператора: ((5 + 2) * 3).
 -- GHCi> displacement 3 1 2 :: String
 
-todoImpl ''Expr ''String
+binop :: String -> String -> String -> String
+binop op l r = "(" <> l <> " " <> op <> " " <> r <> ")"
+
+instance Expr String where
+  c = show
+  (.-) = binop "-"
+  (.+) = binop "+"
+  (.*) = binop "*"
+  (./) = binop "/"
+  (.<) = binop "<"
+

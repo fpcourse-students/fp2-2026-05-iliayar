@@ -20,7 +20,11 @@ data TypedExpr a where
 -- Условие вычисляет только выбранную ветку.
 
 evalTyped :: TypedExpr a -> a
-evalTyped = todo "evalTyped"
+evalTyped (Number n) = n
+evalTyped (Boolean b) = b
+evalTyped (Add l r) = evalTyped l + evalTyped r
+evalTyped (Less l r) = evalTyped l < evalTyped r
+evalTyped (If c t e) = if evalTyped c then evalTyped t else evalTyped e
 
 
 -- 2.2. Независимое расширение языка
@@ -39,13 +43,18 @@ evalTyped = todo "evalTyped"
 class Control target where
   if' :: target -> target -> target -> target
 
-todoImpl ''Control ''Int
-todoImpl ''Control ''String
+instance Control Int where
+    if' c t e = if c /= 0 then t else e
+
+instance Control String where
+    if' c t e = "(if " <> c <> " then " <> t <> " else " <> e <> ")"
 
 type Object = (Int, Int, Int)
 
-maxDisplacement :: Object -> Object -> target
-maxDisplacement = todo "maxDisplacement"
+maxDisplacement :: (Expr target, Control target) => Object -> Object -> target
+maxDisplacement ol or = if' (disp' ol .< disp' or) (disp' or) (disp' ol)
+  where
+    disp' (v, v0, a) = displacement v v0 a
 
 
 -- 2.3. Из final в initial и обратно
@@ -62,10 +71,22 @@ data Tree
   | LessThan Tree Tree
   deriving stock (Eq, Show)
 
-todoImpl ''Expr ''Tree
+instance Expr Tree where
+  c = Lit
+  (.-) = Difference
+  (.+) = Sum
+  (.*) = Product
+  (./) = Quotient
+  (.<) = LessThan
+    
 
 foldTree :: Expr target => Tree -> target
-foldTree = todo "foldTree"
+foldTree (Lit n) = c n
+foldTree (Sum l r) = foldTree l .+ foldTree r
+foldTree (Difference l r) = foldTree l .- foldTree r
+foldTree (Product l r) = foldTree l .* foldTree r
+foldTree (Quotient l r) = foldTree l ./ foldTree r
+foldTree (LessThan l r) = foldTree l .< foldTree r
 
 
 -- 2.4. Типизированные функции
@@ -84,8 +105,15 @@ class Term d where
 example :: (Term d, C d Int) => d Int
 example = (lam \x -> x `plus` val 41) `app` val 1
 
+instance Term Identity where
+  type C Identity ty = ()
+  val = Identity
+  plus l r = (+) <$> l <*> r
+  app abs arg = ($) <$> abs <*> arg
+  lam f = Identity $ \x -> runIdentity $ f $ Identity x
+
 compute :: (forall d. (Term d, C d Int) => d a) -> a
-compute _ = todo "compute"
+compute = runIdentity
 
 exampleCompute :: Int
 exampleCompute = compute example

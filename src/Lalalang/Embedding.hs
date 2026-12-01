@@ -54,21 +54,21 @@ instance KnownSymbol name => IsLabel name LaExpr where
 -- ; нельзя использовать как кастомный оператор.
 infixl 1 .:
 (.:) :: LaExpr -> LaExpr -> LaExpr
-(.:) = todo "(.:)"
+(.:) = LaSeq
 
 infix 2 .:=
 (.:=) :: LaName -> LaExpr -> LaExpr
-(.:=) = todo "(.:=)"
+(.:=) = LaAssn
 
 infixl 9 @
 (@) :: LaExpr -> LaExpr -> LaExpr
-(@) = todo "(@)"
+(@) = LaApp
 
 lam :: LaName -> LaExpr -> LaExpr
-lam = todo "lam"
+lam = LaAbs
 
 if_ :: LaExpr -> LaExpr -> LaExpr -> LaExpr
 if_ = LaIf
 
 while :: LaExpr -> LaExpr -> LaExpr
-while = todo "while"
+while = LaWhile
